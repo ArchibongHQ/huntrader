@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- Hunt Rader: public catalogue of verified global opportunities. Static site, data in data/listings.json, personal marks in browser storage only. -->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hunt Rader: free perks, fellowships, scholarships and relocation routes</title>
+<meta name="description" content="Hunt Rader tracks verified free developer perks, startup credits, fellowships, scholarships, grants, immigration and relocation routes, ranked by tier with the catch stated plainly.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="#" aria-label="Hunt Rader home"><span class="brand-mark" aria-hidden="true">H</span><span>Hunt Rader</span></a>
+  <nav class="top-nav" aria-label="Catalogue tabs">
+    <button type="button" data-tab="A">Builder Perks</button>
+    <button type="button" data-tab="B">Fellowships and Grants</button>
+    <button type="button" data-tab="C">Immigration</button>
+  </nav>
+  <div class="header-tools">
+    <span class="live-pill"><span class="live-dot" aria-hidden="true"></span><span id="live-count">Loading listings</span></span>
+    <label class="search-box">
+      <span class="visually-hidden">Search listings</span>
+      <input id="search" type="search" placeholder="Search perks, grants, visas" autocomplete="off">
+      <kbd aria-hidden="true">Ctrl K</kbd>
+    </label>
+    <button id="motion-toggle" type="button" aria-pressed="false">Pause motion</button>
+    <button id="theme-toggle" type="button" aria-label="Switch colour theme">Dark</button>
+  </div>
+</header>
+
+<main class="page">
+  <section class="hero">
+    <p class="breadcrumb">Catalogue / Hunt Rader</p>
+    <h1>Free perks and global routes, hunted and checked.</h1>
+    <p class="hero-intro">Every listing is confirmed on its official page, ranked S to C by real value after the catch, and sorted newest first. The catch is printed on the card, not buried in small print.</p>
+    <p id="sample-banner" class="sample-banner" hidden>Sample data is loaded for layout proof. The full catalogue export replaces it.</p>
+    <div class="hero-stats" aria-label="Catalogue counts">
+      <div><strong id="stat-total">0</strong><span>listings</span></div>
+      <div><strong id="stat-s">0</strong><span>S-tier</span></div>
+      <div><strong id="stat-closing">0</strong><span>closing in 45 days</span></div>
+      <div><strong id="stat-updated">Not loaded</strong><span>data updated</span></div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Catalogue navigation">
+      <p class="side-label">Tabs</p>
+      <div id="tab-list" class="side-list"></div>
+      <p class="side-label">Catalogue view</p>
+      <div id="catalogue-list" class="side-list"></div>
+      <p class="side-label">Sections</p>
+      <div id="section-list" class="side-list"></div>
+      <div class="tier-guide">
+        <p class="side-label">How tiers work</p>
+        <ul>
+          <li><strong>S</strong> Rare value, broad fit, act fast.</li>
+          <li><strong>A</strong> Strong value with a clear path in.</li>
+          <li><strong>B</strong> Worth it for the right profile.</li>
+          <li><strong>C</strong> Narrow, costly, or heavy catch.</li>
+        </ul>
+        <p>Tier means fit, real value after the catch, chance of selection, effort, and deadline pressure. Marketing value never ranks.</p>
+      </div>
+    </aside>
+
+    <section class="feed" aria-label="Listings">
+      <div class="pill-row" id="section-pills" role="tablist" aria-label="Sections"></div>
+      <div class="filter-bar">
+        <div class="pill-row" id="tier-pills" aria-label="Tier filter"></div>
+        <label class="sort-box">Sort
+          <select id="sort">
+            <option value="latest" selected>Latest to oldest</option>
+            <option value="deadline">Deadline soonest</option>
+            <option value="tier">Tier, S first</option>
+            <option value="title">Title A to Z</option>
+          </select>
+        </label>
+      </div>
+      <p id="result-line" class="result-line" role="status"></p>
+      <div id="cards" class="cards"></div>
+      <p id="empty-state" class="empty-state" hidden>No listings match this view yet. Clear the search or pick another tab, tier, or section.</p>
+      <button id="load-more" type="button" class="load-more" hidden>Load more listings</button>
+    </section>
+  </div>
+
+  <section class="faq" aria-label="Questions">
+    <h2>Questions, answered plainly</h2>
+    <details><summary>Where do listings come from?</summary><p>Leads come from curators, communities, and official announcements. A listing is published only after the benefit, deadline, and eligibility are confirmed on the official page. Anything unconfirmed is marked unverified.</p></details>
+    <details><summary>What does the catch mean?</summary><p>The catch is the part that changes the value: a card requirement, an equity term, a fee, a country limit, a short expiry, or work you must do first. It sits on every card so you can judge fast.</p></details>
+    <details><summary>Are country-specific programmes included?</summary><p>Yes. Hunt Rader is user-agnostic, so country-specific programmes stay in the catalogue. Use the Global, Nigeria, or All countries view to see what fits you.</p></details>
+    <details><summary>Where are Applied and My Collection stored?</summary><p>In your browser only. Nothing you save or mark applied is sent anywhere or published.</p></details>
+    <details><summary>Does Hunt Rader apply for me?</summary><p>No. Hunt Rader finds and explains opportunities. Applying, signing up, paying, or redeeming always needs your explicit go-ahead, one item at a time.</p></details>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div><strong>Hunt Rader</strong><p>Verified hunts for builders, founders, students, and global citizens.</p></div>
+  <nav aria-label="Tabs"><p class="side-label">Tabs</p><button type="button" data-tab="A">Builder Perks and Startup Offers</button><button type="button" data-tab="B">Fellowships, Scholarships and Grants</button><button type="button" data-tab="C">Immigration and Relocation</button></nav>
+  <nav aria-label="Catalogue"><p class="side-label">Catalogue</p><button type="button" data-catalogue="global">Global</button><button type="button" data-catalogue="nigeria">Nigeria</button><button type="button" data-catalogue="all">All countries</button></nav>
+  <div><p class="side-label">Rules</p><p>Official source or unverified mark. No invented dates or values. Nothing claimed without permission.</p></div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
