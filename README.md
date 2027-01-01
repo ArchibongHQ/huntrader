@@ -9,7 +9,7 @@
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Status: building](https://img.shields.io/badge/status-building-orange.svg)](#status)
 
-[Live site]({{LIVE_URL}}) · [What It Does](#what-it-does) · [The Three Tabs](#the-three-tabs) · [Tiers](#tiers) · [Quick Start](#quick-start) · [Contributing](#contributing)
+[Live site](https://huntrader.pages.dev) · [What It Does](#what-it-does) · [The Three Tabs](#the-three-tabs) · [Tiers](#tiers) · [Quick Start](#quick-start) · [Contributing](#contributing)
 
 </div>
 
@@ -157,7 +157,7 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000` in a browser. No build step, no account, no API key.
 
-To use the catalogue without running anything, open the live site: {{LIVE_URL}}
+To use the catalogue without running anything, open the live site: https://huntrader.pages.dev
 
 ## Deployment
 
