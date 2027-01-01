@@ -13,7 +13,7 @@
 
 </div>
 
-**Status:** published 1 January 2027 with 496 listings. Last verified: 1 January 2027.
+**Status:** published 1 January 2027 with 575 listings. Last verified: 1 January 2027.
 
 ## Contents
 
@@ -38,11 +38,11 @@
 
 ## Status
 
-Status as of 1 January 2027: live with 496 listings, split 215 in tab A, 237 in tab B and 44 in tab C. Tiers: S 97, A 206, B 148, C 45. These numbers describe the catalogue on that date. They will move as listings expire and new ones are verified, and the live site count is the current truth.
+Status as of 1 January 2027: live with 575 listings, split 290 in tab A, 239 in tab B and 46 in tab C. Tiers: S 108, A 232, B 181, C 54. These numbers describe the catalogue on that date. They will move as listings expire and new ones are verified, and the live site count is the current truth.
 
 | Surface | State |
 |---|---|
-| Catalogue data | 496 listings, deduped by slug, verified 1 January 2027 |
+| Catalogue data | 575 listings, deduped by slug, verified 1 January 2027 |
 | Website | Live, three tabs, tiers, sections, filters |
 | Space deployment | Published alongside Cloudflare Pages |
 | Cloudflare Pages deployment | Live, see the live site link above |
@@ -87,7 +87,7 @@ Hunt Rader exists to keep one checked catalogue: official source or it does not 
 
 ### A. Builder Perks and Startup Offers
 
-Free bundles of developer tools, cloud credits, AI coding perks, IDE and dev tool freebies, API credits, AI and LLM offers, startup credits, vendor tool offers and discounts, monetary and non-monetary grants, angel and seed investment, equity and non-equity investment, rewards, accelerator launches, residency announcements, and government offers and rebates. Equity terms are stated plainly where the official page states them.
+Free bundles of developer tools, cloud credits, AI coding perks, IDE and dev tool freebies, API credits, AI and LLM offers, startup credits, vendor tool offers and discounts, monetary and non-monetary grants, angel and seed investment, equity and non-equity investment, rewards, accelerator launches, residency announcements, and government offers and rebates, plus daily groups for AI membership perks, free servers, open-source projects from around the world, and trending GitHub repositories checked every day. Equity terms are stated plainly where the official page states them.
 
 ### B. Fellowships, Scholarships and Grants
 
@@ -178,7 +178,7 @@ There is nothing to configure and no account to create. The site sets no trackin
 | `index.html` | The site shell |
 | `styles.css` | Site styles, light and dark |
 | `app.js` | Tabs, tiers, sections, search, filters and sorting |
-| `data/listings.json` | The versioned catalogue, 496 listings at 1 January 2027 |
+| `data/listings.json` | The versioned catalogue, 575 listings at 1 January 2027 |
 | `tests/check.mjs` | Logic checks for counts, filters and sorting |
 | `README.md` | This file |
 | `LICENSE` | MIT licence text |
