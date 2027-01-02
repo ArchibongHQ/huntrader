@@ -49,8 +49,9 @@ for (const tab of ["A", "C"]) {
     assert.ok(got.length > 0 && got.every((i) => i.group === g.id), "group filter " + tab + " " + g.id);
   }
 }
-assert.ok(app.groupsFor(items, "A", now).some((g) => /free servers/i.test(g.id)), "free servers group");
-assert.ok(app.groupsFor(items, "C", now).some((g) => /citizenship by investment/i.test(g.id)), "CBI group");
+assert.ok(app.groupsFor(items, "A", now).some((g) => /cloud, servers/i.test(g.id)), "cloud servers group");
+assert.ok(items.some((i) => i.tags.some((t) => /free servers/i.test(t))), "free servers kept as tag");
+assert.ok(app.groupsFor(items, "C", now).some((g) => /citizenship and residence/i.test(g.id)), "CBI group merged");
 
 // Global search across tabs, ranked, typo tolerant.
 const visa = app.filterListings(items, { ...base, tab: "A", query: "visa" }, now);
@@ -73,9 +74,9 @@ assert.equal(app.filterListings(items, { ...marked, tab: items[0].tab, section: 
 assert.equal(app.filterListings(items, { ...marked, tab: items[1].tab, section: "collection" }, now).length, 1, "collection mark");
 
 // URL state round trip and detail routing.
-const enc = app.encodeState({ tab: "C", catalogue: "nigeria", section: "closing-soon", group: "Citizenship by investment", tier: "S", query: "golden visa", sort: "deadline", page: 3 });
+const enc = app.encodeState({ tab: "C", catalogue: "nigeria", section: "closing-soon", group: "Citizenship and residence", tier: "S", query: "golden visa", sort: "deadline", page: 3 });
 const dec = app.decodeState("?" + enc);
-assert.deepEqual(dec, { tab: "C", catalogue: "nigeria", section: "closing-soon", group: "Citizenship by investment", tier: "S", query: "golden visa", sort: "deadline", page: 3 }, "URL state round trip");
+assert.deepEqual(dec, { tab: "C", catalogue: "nigeria", section: "closing-soon", group: "Citizenship and residence", tier: "S", query: "golden visa", sort: "deadline", page: 3 }, "URL state round trip");
 assert.equal(app.detailSlug("#/listing/zoom-ai-launchpad-startup-grants"), "zoom-ai-launchpad-startup-grants", "detail slug");
 assert.equal(app.detailSlug("#verify"), null, "non detail hash");
 
@@ -111,5 +112,34 @@ assert.ok(html2.includes("tell paid from organic") || html2.includes("tellable a
 for (const [name, body] of [["index.html", html], ["app.js", js]]) {
   assert.ok(!body.includes("\u2014") && !body.includes("\u2013"), "dash ban zero in " + name);
 }
+
+// Phase A: inline Details, modal gate, counts, recently closed, sponsored cap.
+assert.ok(!html.includes('id="detail"'), "no detail box at page end");
+assert.ok(js.includes("data-details") && js.includes("aria-expanded") && js.includes("aria-controls"), "details button aria");
+assert.ok(js.includes("detail-panel") && js.includes("toggleDetails"), "inline FAQ expansion");
+assert.ok(!js.includes("renderDetail"), "no page-end detail renderer");
+assert.ok(html.includes('id="account-modal"') && html.includes('id="modal-listing"') && html.includes('id="modal-newsletter"'), "save modal names listing, newsletter checkbox");
+assert.ok(js.includes("openGate") && !js.includes('getElementById("account-form").scrollIntoView'), "gate modal, no page-end jump");
+assert.equal(c.active + c.closed, c.total, "active plus closed reconciles total");
+assert.equal(c.tabs.A + c.tabs.B + c.tabs.C, c.active, "tabs reconcile active headline");
+const rc = app.filterListings(items, { ...base, section: "recently-closed" }, now);
+assert.ok(rc.every((i) => app.isRecentlyClosed(i, now)), "recently closed only truly closed");
+assert.ok((js.match(/sponsoredHtml\(state\.page/g) || []).length === 1, "one paid card per page cap");
+// Phase B: taxonomy size, faceted counts, search widening, accessibility hooks.
+const allGroups = new Set(items.map((i) => i.group));
+assert.ok(allGroups.size <= 13, "taxonomy merged to about 12 groups, got " + allGroups.size);
+assert.ok(items.every((i) => i.tags.length >= 1), "original labels kept as tags");
+assert.ok(js.includes("facet("), "faceted live counts");
+assert.ok(js.includes('state.section = "all"; state.group = "all"'), "search widens section and group");
+assert.ok(html.includes("skip-link") && !html.includes('id="cards" class="cards" aria-live'), "skip link, no whole-feed live region");
+assert.ok(js.includes("countsCache"), "counts cached for performance");
+// Phase C: onboarding, tracker, analytics, SEO, sponsor kit.
+assert.ok(html.includes('id="onboarding-form"') && js.includes("huntrader.onboarding"), "onboarding quiz");
+assert.ok(js.includes("data-tracker") && js.includes("preparing") && js.includes("outcome"), "application tracker");
+assert.ok(js.includes("huntrader.analytics") && js.includes("official_click") && js.includes("details_open"), "analytics funnel local");
+assert.ok(html.includes("og:title") && html.includes("application/ld+json") && html.includes("rel=\"canonical\""), "SEO meta structured data");
+assert.ok(html.includes('id="media-kit"') && js.includes("media kit"), "sponsor media kit");
+assert.ok(html.includes('id="reminder-ics"') && js.includes("text/calendar"), "calendar reminders");
+assert.ok(app.domainOf("https://www.zoom.com/x") === "zoom.com", "official domain chip");
 
 console.log("Hunt Rader check passed:", items.length, "listings, tabs", c.tabs, "S-tier", c.sTier, "closing14", c.closing14);

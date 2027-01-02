@@ -6,9 +6,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hunt Rader: free perks, fellowships, scholarships and relocation routes</title>
 <meta name="description" content="Hunt Rader tracks free developer perks, startup credits, fellowships, scholarships, grants, immigration and relocation routes, ranked by tier with the catch stated plainly.">
+<link rel="canonical" href="https://huntrader.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hunt Rader: free perks, fellowships, scholarships and relocation routes">
+<meta property="og:description" content="Free developer perks, startup credits, fellowships, scholarships, grants, immigration and relocation routes, ranked by tier with the catch stated plainly.">
+<meta property="og:url" content="https://huntrader.pages.dev/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Hunt Rader">
+<meta name="twitter:description" content="Hunted and checked global opportunities, with the catch on every card.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23171713'/%3E%3Ctext x='32' y='44' font-size='36' font-family='sans-serif' font-weight='bold' fill='%23f7f7f4' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Hunt Rader","url":"https://huntrader.pages.dev/","description":"Catalogue of free perks, fellowships, scholarships, grants, immigration and relocation routes with the catch stated plainly.","potentialAction":{"@type":"SearchAction","target":"https://huntrader.pages.dev/?q={query}","query-input":"required name=query"}}</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a class="skip-link" href="#feed-title">Skip to listings</a>
 <header class="site-header">
   <a class="brand" href="./" aria-label="Hunt Rader home"><span class="brand-mark" aria-hidden="true">H</span><span>Hunt Rader</span></a>
   <label class="search-box">
@@ -34,11 +45,20 @@
     <h1>Free perks and global routes, hunted and checked.</h1>
     <p class="hero-intro">Listings are checked against official pages where the record says so. Where country scope, a date, or a value could not be confirmed, the card says unverified instead of guessing. Ranked S to C by real value after the catch, newest first.</p>
     <div class="hero-stats" aria-label="Catalogue counts">
-      <div><strong id="stat-total">Loading</strong><span>listings</span></div>
+      <div><strong id="stat-total">Loading</strong><span>active listings</span></div>
       <div><strong id="stat-s">Loading</strong><span>S-tier</span></div>
       <div><strong id="stat-closing">Loading</strong><span>closing in 14 days</span></div>
       <div><strong id="stat-updated">Loading</strong><span>latest check</span></div>
     </div>
+    <form id="onboarding-form" class="onboarding" aria-label="Set your hunt in 30 seconds">
+      <strong>Your hunt, 30 seconds:</strong>
+      <label>I am a <select id="onboard-persona"><option>founder or builder</option><option>student</option><option>professional</option><option>relocating talent</option></select></label>
+      <label>in <select id="onboard-country"><option>Global</option><option>Nigeria</option><option>Other country</option></select></label>
+      <label>hunting <select id="onboard-goal"><option value="A">builder perks and startup offers</option><option value="B">fellowships, scholarships and grants</option><option value="C">immigration and relocation</option></select></label>
+      <label>deadline <select id="onboard-window"><option value="any">any time</option><option value="14">closing in 14 days</option><option value="45">closing in 45 days</option></select></label>
+      <button type="submit">Show my hunt</button>
+      <span id="onboarding-status" role="status"></span>
+    </form>
     <div id="closing-module" class="closing-module" hidden></div>
   </section>
   <div class="layout">
@@ -60,7 +80,7 @@
     </aside>
     <section class="feed" aria-label="Listings">
       <div class="feed-head">
-        <h2 id="feed-title">Listings</h2>
+        <h2 id="feed-title" tabindex="-1">Listings</h2>
         <button id="filter-toggle" type="button" aria-expanded="false" aria-controls="sidebar">Filter <span id="filter-count" class="filter-count" hidden>0</span></button>
       </div>
       <div class="filter-bar">
@@ -76,15 +96,15 @@
       </div>
       <div id="active-chips" class="chip-row" aria-label="Active filters"></div>
       <p id="result-line" class="result-line" role="status"></p>
-      <div id="cards" class="cards" aria-live="polite"></div>
+      <div id="cards" class="cards"></div>
       <div id="empty-state" class="empty-state" hidden></div>
       <nav id="pagination" class="pagination" aria-label="Listing pages"></nav>
     </section>
   </div>
-  <section id="detail" class="detail" hidden aria-label="Listing detail"></section>
   <section class="verify" id="verify">
     <h2>How Hunt Rader verifies listings</h2>
     <p>Leads come from curators, communities, and official announcements. A listing is published from its official page where the record confirms it, with the official link on every card. Anything unconfirmed is marked unverified, including country scope. Dates and values are never invented. Tiers rank fit, real value after the catch, chance of selection, effort, and deadline pressure. Sponsored cards are integrated in the catalogue and labelled Sponsored. Paid placement boosts a listing inside its tier and is labelled Paid placement. Countdowns run to real deadlines and sponsored offer windows. Saving uses your Hunt Rader account profile, stored locally until an auth provider is chosen. Newsletter consent is a clear checkbox at sign-in and in save flows.</p>
+    <p id="funnel-line"></p>
   </section>
   <section class="panels" aria-label="Account and sponsorship">
     <form id="account-form" class="panel">
@@ -103,7 +123,9 @@
         <li><strong>Tier Boost:</strong> paid placement inside a chosen tier, labelled Paid placement. Price on enquiry.</li>
         <li><strong>Featured Window:</strong> sponsored card plus tier boost for a dated offer window with countdown. Price on enquiry.</li>
       </ul>
-      <p>No payment is taken on this site until pricing and a payment provider are chosen.</p>
+      <p>No payment is taken on this site until pricing and a payment provider are chosen. Checkout is ready to connect once prices and provider are set. Frequency cap: one paid card per page, never the same sponsor twice on a page.</p>
+      <button type="button" id="media-kit">Download media kit</button>
+      <button type="button" disabled title="Checkout opens after pricing and provider are chosen">Checkout, opens after pricing is set</button>
     </div>
     <form id="sponsor-form" class="panel">
       <h2>Sponsor enquiry</h2>
@@ -145,6 +167,7 @@
       <p>Reminders use listings in My Collection with a deadline. They are stored locally. Export them as a file you can keep or import elsewhere.</p>
       <div id="reminder-list"></div>
       <button id="reminder-export" type="button">Export reminders</button>
+      <button id="reminder-ics" type="button">Export calendar file</button>
       <p id="reminder-status" role="status"></p>
     </div>
   </section>
@@ -163,6 +186,17 @@
   <nav aria-label="Catalogue"><p class="side-label">Catalogue</p><button type="button" data-catalogue="global">Global, confirmed scope</button><button type="button" data-catalogue="nigeria">Nigeria</button><button type="button" data-catalogue="all">All countries</button></nav>
   <div><p class="side-label">Rules</p><p>Official source or unverified mark. No invented dates or values. Nothing claimed without permission. <a href="#verify">How verification works</a> <a href="#sponsor">Sponsor Hunt Rader</a></p></div>
 </footer>
+<dialog id="account-modal" aria-labelledby="modal-title">
+  <form id="modal-form" method="dialog">
+    <h2 id="modal-title">One step to save</h2>
+    <p id="modal-listing"></p>
+    <p>Saving is account-gated. Create a local account profile and your save completes right here, then you return to the card. It stays in this browser until an auth provider is chosen. No password is asked for or stored.</p>
+    <label>Name <input type="text" id="modal-name" autocomplete="name" required></label>
+    <label>Email address <input type="email" id="modal-email" autocomplete="email" required></label>
+    <label class="check"><input type="checkbox" id="modal-newsletter"> Email me the weekly Hunt Rader digest with new perks and closing deadlines.</label>
+    <div class="detail-actions"><button type="submit" class="primary">Create local account and continue</button><button type="button" id="modal-cancel">Cancel</button></div>
+  </form>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

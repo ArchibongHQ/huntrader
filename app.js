@@ -44,6 +44,27 @@
     if (!g) g = text(raw.category, "Opportunity").replace(/^Tab [ABC]:\s*/i, "");
     return g;
   }
+  /* Taxonomy merged to about 12 groups. Original label kept as a tag. */
+  function canonicalGroup(raw) {
+    var g = groupOf(raw).toLowerCase(), tab = raw.tab;
+    if (/citizenship|residence by investment/.test(g)) return "Citizenship and residence";
+    if (/immigration|relocation|visa/.test(g)) return "Immigration routes";
+    if (/github|open.source/.test(g)) return "Open source and GitHub";
+    if (/scholarship|erasmus|masters|phd/.test(g)) return "Scholarships";
+    if (/fellowship|leadership/.test(g)) return "Fellowships and leadership";
+    if (/internship|exchange|conference/.test(g)) return "Internships, exchanges and events";
+    if (/competition|hackathon|prize|challenge/.test(g)) return "Competitions and hackathons";
+    if (/accelerator|incubator|equity|seed|angel|revenue|investment|startup programme/.test(g)) return "Accelerators and investment";
+    if (tab === "A" && /residency/.test(g)) return "Accelerators and investment";
+    if (/residency/.test(g)) return "Internships, exchanges and events";
+    if (/grant|funding/.test(g)) return "Grants and funding";
+    if (/ai api|ai membership|ai credits|api/.test(g)) return "AI and APIs";
+    if (/free server|server|cloud|hosting|infrastructure|compute/.test(g) && !/credit/.test(g)) return "Cloud, servers and GPU";
+    if (/gpu/.test(g)) return "Cloud, servers and GPU";
+    if (/credit|perk|discount|software|licence|license|vendor|reward|non-credit|non-monetary/.test(g)) return "Credits, perks and discounts";
+    return tab === "C" ? "Immigration routes" : tab === "B" ? "Fellowships and leadership" : "Credits, perks and discounts";
+  }
+  function domainOf(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return "official page"; } }
   function normalize(raw, index) {
     raw = raw || {};
     return {
@@ -52,7 +73,8 @@
       title: text(raw.title, "Untitled listing"),
       tab: ["A", "B", "C"].indexOf(raw.tab) >= 0 ? raw.tab : "B",
       category: text(raw.category, "Opportunity"),
-      group: groupOf(raw),
+      group: canonicalGroup(raw),
+      tags: [groupOf(raw)],
       tier: TIERS.indexOf(raw.tier) >= 0 ? raw.tier : "C",
       tierReason: text(raw.tierReason, ""),
       summary: text(raw.summary || raw.benefit, "Summary unverified. Check the official page."),
@@ -81,6 +103,10 @@
     if (["archived", "ineligible", "closed", "paused"].indexOf(item.status) >= 0) return true;
     return Boolean(item.deadline && item.deadline < now && !item.annualCycle);
   }
+  function isRecentlyClosed(item, now) {
+    if (item.status === "closed") return true;
+    return Boolean(item.deadline && item.deadline < now && !item.annualCycle);
+  }
   function isArchived(item, now) { return isClosed(item, now); }
   function inCatalogue(item, catalogue) {
     if (catalogue === "all") return true;
@@ -103,9 +129,9 @@
       case "closing-soon": return !isClosed(item, now) && Boolean(item.deadline) && item.deadline >= now && item.deadline - now <= 45 * DAY;
       case "annual-cycle": return item.annualCycle;
       case "rolling": return !isClosed(item, now) && (item.permanent || !item.deadline);
-      case "applied": return state.applied.indexOf(item.slug) >= 0;
-      case "collection": return state.collection.indexOf(item.slug) >= 0;
-      case "recently-closed": return isClosed(item, now);
+      case "applied": return state.applied.indexOf(item.slug) >= 0 || (state.tracker && ["applied","outcome"].indexOf(state.tracker[item.slug]) >= 0);
+      case "collection": return state.collection.indexOf(item.slug) >= 0 || Boolean(state.tracker && state.tracker[item.slug]);
+      case "recently-closed": return isRecentlyClosed(item, now);
       case "archived": return isClosed(item, now);
       default: return true;
     }
@@ -191,11 +217,23 @@
   function counts(items, state, now) {
     now = now || new Date();
     var r = { total: items.length, tabs: {}, catalogues: {}, sections: {}, tiers: {}, groups: {} };
+    r.active = items.filter(function (i) { return !isClosed(i, now); }).length;
+    r.closed = items.length - r.active;
     TABS.forEach(function (t) { r.tabs[t.id] = items.filter(function (i) { return i.tab === t.id && !isClosed(i, now); }).length; });
-    CATALOGUES.forEach(function (c) { r.catalogues[c.id] = items.filter(function (i) { return i.tab === state.tab && inCatalogue(i, c.id) && !isClosed(i, now); }).length; });
-    SECTIONS.forEach(function (s) { r.sections[s.id] = items.filter(function (i) { return i.tab === state.tab && inCatalogue(i, state.catalogue) && inSection(i, s.id, state, now); }).length; });
-    TIERS.forEach(function (t) { r.tiers[t] = items.filter(function (i) { return i.tab === state.tab && inCatalogue(i, state.catalogue) && inSection(i, state.section, state, now) && i.tier === t; }).length; });
-    groupsFor(items, state.tab, now).forEach(function (g) { r.groups[g.id] = g.count; });
+    /* Faceted counts: each facet counts within the other active filters. */
+    function facet(exclude) {
+      var st = Object.assign({}, state);
+      if (exclude === "catalogue") st.catalogue = "all";
+      if (exclude === "section") st.section = "all";
+      if (exclude === "tier") st.tier = "all";
+      if (exclude === "group") st.group = "all";
+      return filterListings(items, st, now);
+    }
+    var byCat = facet("catalogue"), bySec = facet("section"), byTier = facet("tier"), byGroup = facet("group");
+    CATALOGUES.forEach(function (c) { r.catalogues[c.id] = byCat.filter(function (i) { return inCatalogue(i, c.id); }).length; });
+    SECTIONS.forEach(function (x) { r.sections[x.id] = bySec.filter(function (i) { return inSection(i, x.id, state, now); }).length; });
+    TIERS.forEach(function (t) { r.tiers[t] = byTier.filter(function (i) { return i.tier === t; }).length; });
+    groupsFor(items, state.tab, now).forEach(function (g) { r.groups[g.id] = byGroup.filter(function (i) { return i.group === g.id; }).length; });
     r.sTier = items.filter(function (i) { return i.tier === "S" && !isClosed(i, now); }).length;
     r.closingSoon = items.filter(function (i) { return inSection(i, "closing-soon", state, now); }).length;
     r.closing14 = items.filter(function (i) { return !isClosed(i, now) && i.deadline && i.deadline >= now && i.deadline - now <= 14 * DAY; }).length;
@@ -245,18 +283,24 @@
     inCatalogue: inCatalogue, inSection: inSection, isArchived: isArchived, isClosed: isClosed,
     deadlineLabel: deadlineLabel, searchListings: searchListings, searchScore: searchScore,
     paginate: paginate, groupsFor: groupsFor, encodeState: encodeState, decodeState: decodeState,
-    detailSlug: detailSlug, scopeLabel: scopeLabel };
+    detailSlug: detailSlug, scopeLabel: scopeLabel, canonicalGroup: canonicalGroup, domainOf: domainOf, isRecentlyClosed: isRecentlyClosed };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
 
   var initial = decodeState(location.search);
   var state = Object.assign({}, initial, {
     applied: loadJSON("huntrader.applied", []),
-    collection: loadJSON("huntrader.collection", [])
+    collection: loadJSON("huntrader.collection", []),
+    tracker: loadJSON("huntrader.tracker", {})
   });
-  var items = [], latestAdded = null;
+  var items = [], latestAdded = null, openSlug = null, pendingGate = null, lastTrigger = null, countsCache = {};
   function loadJSON(key, fb) { try { var v = JSON.parse(localStorage.getItem(key) || "null"); return v === null ? fb : v; } catch (e) { return fb; } }
   function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+  function track(event, props) {
+    var list = loadJSON("huntrader.analytics", []);
+    list.push(Object.assign({ event: event, at: new Date().toISOString() }, props || {}));
+    saveJSON("huntrader.analytics", list.slice(-500));
+  }
   function esc(s) { return String(s || "").replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function fmtDate(d) { return d ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "unverified"; }
   function isNew(item) { return Boolean(item.addedAt && latestAdded && latestAdded - item.addedAt <= 14 * DAY); }
@@ -290,31 +334,69 @@
   }
   function sideButtons(el, entries, current, attr) {
     el.innerHTML = entries.map(function (e) {
-      return '<button type="button" data-' + attr + '="' + esc(e.id) + '" aria-pressed="' + (e.id === current) + '"><span>' + esc(e.label) + (e.isNew ? ' <span class="new-pill">New</span>' : "") + '</span><span class="count">' + e.count + "</span></button>";
+      return '<button type="button" data-' + attr + '="' + esc(e.id) + '" aria-pressed="' + (e.id === current) + '"' + (e.count === 0 && e.id !== current && e.id !== "all" ? " disabled" : "") + '><span>' + esc(e.label) + (e.isNew ? ' <span class="new-pill">New</span>' : "") + '</span><span class="count">' + e.count + "</span></button>";
     }).join("");
+  }
+  function detailPanelHtml(item) {
+    var ordered = sortListings(items.filter(function (i) { return i.tab === item.tab; }), "latest");
+    var idx = ordered.indexOf(item), prev = ordered[idx - 1], next = ordered[idx + 1];
+    var related = items.filter(function (i) { return i.slug !== item.slug && i.tab === item.tab && (i.group === item.group || i.tier === item.tier) && !isClosed(i, new Date()); }).slice(0, 4);
+    var saved = state.collection.indexOf(item.slug) >= 0, applied = state.applied.indexOf(item.slug) >= 0;
+    var facts = [
+      ["Value", item.valueLabel || item.benefit], ["Deadline", deadlineLabel(item)],
+      ["Eligibility", item.eligibility], ["Region and scope", scopeLabel(item) + (item.eligibleCountries.length ? ": " + item.eligibleCountries.join(", ") : "")],
+      ["Effort", item.effort], ["Fee", item.fee], ["Funding type", item.fundingType],
+      ["Location", item.location], ["Remote", item.remote], ["Travel support", item.travel],
+      ["Tier reason", item.tierReason], ["Tags", item.tags.join(", ")],
+      ["Added", item.addedAt ? fmtDate(item.addedAt) : ""], ["Last verified", item.lastCheck ? fmtDate(item.lastCheck) : ""],
+      ["Source", item.source]
+    ].filter(function (f) { return f[1] && !/^unverified\.?$/i.test(String(f[1]).trim()); });
+    var trackStatus = state.tracker[item.slug] || (applied ? "applied" : saved ? "saved" : "");
+    return '<div class="detail-panel" id="detail-' + esc(item.slug) + '" role="region" aria-label="Details for ' + esc(item.title) + '">' +
+      '<p class="crumb">' + esc(TABS.filter(function(t){return t.id===item.tab;})[0].label) + " / " + esc(item.group) + " / Tier " + item.tier + "</p>" +
+      "<p>" + esc(item.summary) + "</p>" +
+      '<p class="catch"><strong>The catch:</strong> ' + esc(item.catchText) + "</p>" +
+      "<table><tbody>" + facts.map(function (f) { return "<tr><th>" + esc(f[0]) + "</th><td>" + esc(f[1]) + "</td></tr>"; }).join("") + "</tbody></table>" +
+      '<div class="detail-actions"><a class="primary" href="' + esc(item.officialUrl) + '" target="_blank" rel="noopener" data-official="' + esc(item.slug) + '">Apply on ' + esc(domainOf(item.officialUrl)) + "</a>" +
+      '<button type="button" data-save="' + esc(item.slug) + '">' + (saved ? "Saved" : "Save to My Collection") + "</button>" +
+      '<button type="button" data-applied="' + esc(item.slug) + '">' + (applied ? "Applied" : "Mark applied") + "</button>" +
+      '<button type="button" data-copy="' + esc(item.slug) + '">Copy link</button>' +
+      '<label class="tracker-box">Tracker <select data-tracker="' + esc(item.slug) + '" aria-label="Application tracker status">' +
+      '<option value="">Not tracked</option>' + ["saved","preparing","applied","outcome"].map(function (x) { return '<option value="' + x + '"' + (trackStatus === x ? " selected" : "") + ">" + x.charAt(0).toUpperCase() + x.slice(1) + "</option>"; }).join("") + "</select></label></div>" +
+      '<p class="copy-status" role="status"></p>' +
+      (related.length ? "<h4>Related listings</h4><ul>" + related.map(function (r) { return '<li><button type="button" class="link-btn" data-open="' + esc(r.slug) + '">' + esc(r.title) + "</button> (Tier " + r.tier + ")</li>"; }).join("") + "</ul>" : "") +
+      '<div class="detail-actions">' +
+      (prev ? '<button type="button" data-open="' + esc(prev.slug) + '">Previous, newer</button>' : "") +
+      (next ? '<button type="button" data-open="' + esc(next.slug) + '">Next, older</button>' : "") +
+      '<a href="#verify">How verification works</a></div></div>';
   }
   function rowHtml(item) {
     var saved = state.collection.indexOf(item.slug) >= 0;
     var applied = state.applied.indexOf(item.slug) >= 0;
+    var open = openSlug === item.slug;
     var days = item.deadline ? Math.ceil((item.deadline - new Date()) / DAY) : null;
-    return '<article class="row">' +
+    return '<article class="row' + (open ? " open" : "") + '" id="card-' + esc(item.slug) + '" data-slug="' + esc(item.slug) + '">' +
       '<div class="avatar" aria-hidden="true">' + esc(item.provider.charAt(0).toUpperCase()) + "</div>" +
       "<div>" +
       '<div class="row-meta"><span class="tier tier-' + item.tier + '">Tier ' + item.tier + "</span><span>" + esc(item.provider) + "</span><span>" + esc(item.group) + "</span>" +
       (isNew(item) ? '<span class="new-pill">New</span>' : "") +
-      "<span>Added " + fmtDate(item.addedAt) + "</span><span>Checked " + fmtDate(item.lastCheck) + "</span></div>" +
-      '<h3><a href="#/listing/' + encodeURIComponent(item.slug) + '">' + esc(item.title) + "</a></h3>" +
-      '<p class="summary">' + esc(item.summary) + "</p>" +
-      (item.valueLabel || item.benefit ? '<p class="value-line">' + esc(item.valueLabel || item.benefit) + "</p>" : "") +
+      (item.addedAt ? "<span>Added " + fmtDate(item.addedAt) + "</span>" : "") +
+      (item.lastCheck ? "<span>Checked " + fmtDate(item.lastCheck) + "</span>" : "") + "</div>" +
+      '<h3><button type="button" class="title-btn" data-details="' + esc(item.slug) + '" aria-expanded="' + open + '" aria-controls="detail-' + esc(item.slug) + '">' + esc(item.title) + "</button></h3>" +
+      '<p class="summary clamp">' + esc(item.summary) + "</p>" +
+      (item.valueLabel || item.benefit ? '<p class="value-line"><span class="value-chip">' + esc(item.valueLabel || item.benefit) + "</span></p>" : "") +
       (item.doNotClaim ? '<p class="do-not-claim">Do not claim yet. Read the catch first.</p>' : "") +
-      '<p class="catch"><strong>The catch:</strong> ' + esc(item.catchText) + "</p>" +
+      '<p class="catch clamp"><strong>The catch:</strong> ' + esc(item.catchText) + "</p>" +
       '<div class="facts-line"><span class="' + (days !== null && days >= 0 && days <= 7 ? "urgent" : "") + '"><strong>Deadline:</strong> ' + esc(deadlineLabel(item)) + "</span>" +
       "<span><strong>Scope:</strong> " + esc(scopeLabel(item)) + "</span>" +
       (item.effort ? "<span><strong>Effort:</strong> " + esc(item.effort) + "</span>" : "") +
       (item.fee ? "<span><strong>Fee:</strong> " + esc(item.fee) + "</span>" : "") +
-      "</div></div>" +
+      '<a href="' + esc(item.officialUrl) + '" target="_blank" rel="noopener" data-official="' + esc(item.slug) + '">Official: ' + esc(domainOf(item.officialUrl)) + "</a>" +
+      "</div>" +
+      (open ? detailPanelHtml(item) : '<div class="detail-panel" id="detail-' + esc(item.slug) + '" hidden></div>') +
+      "</div>" +
       '<div class="action-col">' +
-      '<a class="primary" href="#/listing/' + encodeURIComponent(item.slug) + '">Details</a>' +
+      '<button type="button" class="primary" data-details="' + esc(item.slug) + '" aria-expanded="' + open + '" aria-controls="detail-' + esc(item.slug) + '">' + (open ? "Hide details" : "Details") + ' <span aria-hidden="true">' + (open ? "▴" : "▾") + "</span></button>" +
       '<button type="button" data-save="' + esc(item.slug) + '" aria-pressed="' + saved + '">' + (saved ? "Saved" : "Save") + "</button>" +
       '<button type="button" data-applied="' + esc(item.slug) + '" aria-pressed="' + applied + '">' + (applied ? "Applied" : "Mark applied") + "</button>" +
       "</div></article>";
@@ -345,58 +427,8 @@
   function withSponsored(rowsHtml, rows) {
     if (!rows.length) return rowsHtml;
     var parts = rows.map(rowHtml);
-    parts.splice(Math.min(3, parts.length), 0, sponsoredHtml("sponsored"));
-    if (parts.length > 10) parts.splice(9, 0, sponsoredHtml("paid"));
+    parts.splice(Math.min(3, parts.length), 0, sponsoredHtml(state.page % 2 ? "sponsored" : "paid"));
     return parts.join("");
-  }
-  function renderDetail(slug) {
-    var box = document.getElementById("detail");
-    var item = items.filter(function (i) { return i.slug === slug; })[0];
-    if (!item) { box.hidden = true; return; }
-    var ordered = sortListings(items.filter(function (i) { return i.tab === item.tab; }), "latest");
-    var idx = ordered.indexOf(item);
-    var prev = ordered[idx - 1], next = ordered[idx + 1];
-    var related = items.filter(function (i) { return i.slug !== item.slug && i.tab === item.tab && (i.group === item.group || i.tier === item.tier) && !isClosed(i, new Date()); }).slice(0, 4);
-    var facts = [
-      ["Value", item.valueLabel || item.benefit || "Unverified"],
-      ["Deadline", deadlineLabel(item)],
-      ["Eligibility", item.eligibility],
-      ["Region and scope", scopeLabel(item) + (item.eligibleCountries.length ? ": " + item.eligibleCountries.join(", ") : "")],
-      ["Effort", item.effort || "Unverified"],
-      ["Fee", item.fee || "Not stated, check official page"],
-      ["Funding type", item.fundingType || "Unverified"],
-      ["Location", item.location || "Unverified"],
-      ["Remote", item.remote || "Unverified"],
-      ["Travel support", item.travel || "Unverified"],
-      ["Tier reason", item.tierReason || "Tier " + item.tier + " by fit, value after catch, chance, effort, deadline pressure"],
-      ["Added", fmtDate(item.addedAt)],
-      ["Last verified", fmtDate(item.lastCheck)],
-      ["Source", item.source || "Official page linked below"]
-    ];
-    box.innerHTML = '<p><a href="#" id="detail-back">Back to listings</a></p>' +
-      '<div class="row-meta"><span class="tier tier-' + item.tier + '">Tier ' + item.tier + "</span><span>" + esc(TABS.filter(function(t){return t.id===item.tab;})[0].label) + "</span><span>" + esc(item.group) + "</span></div>" +
-      "<h2>" + esc(item.title) + "</h2><p><strong>" + esc(item.provider) + "</strong></p>" +
-      "<p>" + esc(item.summary) + "</p>" +
-      (item.doNotClaim ? '<p class="do-not-claim">Do not claim yet. Read the catch first.</p>' : "") +
-      '<p class="catch"><strong>The catch:</strong> ' + esc(item.catchText) + "</p>" +
-      "<table><tbody>" + facts.map(function (f) { return "<tr><th>" + esc(f[0]) + "</th><td>" + esc(f[1]) + "</td></tr>"; }).join("") + "</tbody></table>" +
-      '<div class="detail-actions"><a class="primary" href="' + esc(item.officialUrl) + '" target="_blank" rel="noopener" data-official="' + esc(item.slug) + '">Apply on official page</a>' +
-      '<button type="button" data-save="' + esc(item.slug) + '">Save to My Collection</button>' +
-      '<button type="button" data-applied="' + esc(item.slug) + '">Mark applied</button>' +
-      '<button type="button" id="copy-link">Copy link</button></div>' +
-      '<p id="copy-status" role="status"></p>' +
-      (related.length ? "<h3>Related listings</h3><ul>" + related.map(function (r) { return '<li><a href="#/listing/' + encodeURIComponent(r.slug) + '">' + esc(r.title) + "</a> (Tier " + r.tier + ")</li>"; }).join("") + "</ul>" : "") +
-      '<div class="detail-actions">' +
-      (prev ? '<a href="#/listing/' + encodeURIComponent(prev.slug) + '">Previous, newer</a>' : "") +
-      (next ? '<a href="#/listing/' + encodeURIComponent(next.slug) + '">Next, older</a>' : "") + "</div>";
-    box.hidden = false;
-    box.scrollIntoView({ block: "start" });
-    document.getElementById("detail-back").addEventListener("click", function (e) { e.preventDefault(); location.hash = ""; box.hidden = true; });
-    document.getElementById("copy-link").addEventListener("click", function () {
-      var url = location.href;
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { document.getElementById("copy-status").textContent = "Link copied."; });
-      else document.getElementById("copy-status").textContent = url;
-    });
   }
   function renderReminders() {
     var saved = items.filter(function (i) { return state.collection.indexOf(i.slug) >= 0 && i.deadline; })
@@ -409,19 +441,20 @@
   function render() {
     syncUrl();
     var now = new Date();
-    var c = counts(items, state, now);
-    document.getElementById("live-count").textContent = items.length + " listings";
-    document.getElementById("stat-total").textContent = items.length;
+    var cacheKey = JSON.stringify([state.tab,state.catalogue,state.section,state.group,state.tier,state.query,state.applied,state.collection,state.tracker,items.length,now.toDateString()]);
+    var c = countsCache[cacheKey] || (countsCache[cacheKey] = counts(items, state, now));
+    document.getElementById("live-count").textContent = c.active + " active listings";
+    document.getElementById("stat-total").textContent = c.active;
     document.getElementById("stat-s").textContent = c.sTier;
     document.getElementById("stat-closing").textContent = c.closing14;
     var lastCheck = items.reduce(function (m, i) { return i.lastCheck && (!m || i.lastCheck > m) ? i.lastCheck : m; }, null);
     document.getElementById("stat-updated").textContent = fmtDate(lastCheck);
     var closing = items.filter(function (i) { return !isClosed(i, now) && i.deadline && i.deadline >= now && i.deadline - now <= 14 * DAY; })
-      .sort(function (a, b) { return a.deadline - b.deadline; }).slice(0, 5);
+      .sort(function (a, b) { return a.deadline - b.deadline; }).slice(0, 3);
     var cm = document.getElementById("closing-module");
     cm.hidden = !closing.length;
     cm.innerHTML = "<h2>Closing in the next 14 days: " + c.closing14 + "</h2><ul>" + closing.map(function (i) {
-      return '<li><a href="#/listing/' + encodeURIComponent(i.slug) + '">' + esc(i.title) + "</a>: " + esc(deadlineLabel(i)) + ' <span class="urgent">' + countdownText(i.deadline, now) + "</span></li>";
+      return '<li><button type="button" class="link-btn" data-open="' + esc(i.slug) + '">' + esc(i.title) + "</button>: " + esc(deadlineLabel(i)) + ' <span class="urgent">' + countdownText(i.deadline, now) + "</span></li>";
     }).join("") + "</ul>";
     document.getElementById("tab-bar").innerHTML = TABS.map(function (t) {
       return '<button type="button" data-tab="' + t.id + '" aria-pressed="' + (state.tab === t.id && !state.query) + '">' + esc(t.short) + " (" + c.tabs[t.id] + ")</button>";
@@ -458,7 +491,7 @@
         return rows.length ? '<h3 class="group-head">' + esc(t.label) + " (" + ordered.filter(function(i){return i.tab===t.id;}).length + ")</h3>" + rows.map(rowHtml).join("") : "";
       }).join("");
     } else {
-      cards.innerHTML = withSponsored(null, page.rows);
+      cards.innerHTML = ["all","today","s-tier","closing-soon"].indexOf(state.section) >= 0 ? withSponsored(null, page.rows) : page.rows.map(rowHtml).join("");
     }
     var empty = document.getElementById("empty-state");
     if (!ordered.length) {
@@ -466,7 +499,7 @@
       empty.hidden = false;
       empty.innerHTML = "<h3>Nothing matches this combination</h3><p>Filters in use: " + esc(chips.map(function(x){return x.label;}).join(", ") || "none") + ". Clear them, or try one of these instead.</p>" +
         '<button type="button" id="empty-clear">Clear all filters</button>' +
-        (nearest.length ? "<ul>" + nearest.map(function (i) { return '<li><a href="#/listing/' + encodeURIComponent(i.slug) + '">' + esc(i.title) + "</a></li>"; }).join("") + "</ul>" : "");
+        (nearest.length ? "<ul>" + nearest.map(function (i) { return '<li><button type="button" class="link-btn" data-open="' + esc(i.slug) + '">' + esc(i.title) + "</button></li>"; }).join("") + "</ul>" : "");
       document.getElementById("empty-clear").addEventListener("click", clearAll);
     } else empty.hidden = true;
     var nums = [];
@@ -476,9 +509,72 @@
       nums.map(function (n) { return '<button type="button" data-page="' + n + '"' + (n === page.page ? ' aria-current="page"' : "") + ">" + n + "</button>"; }).join("") +
       '<button type="button" data-page="' + (page.page + 1) + '"' + (page.page >= page.pages ? " disabled" : "") + ">Next</button>" +
       "<span>Page " + page.page + " of " + page.pages + "</span>";
-    renderReminders();
-    var slug = detailSlug(location.hash);
-    if (slug) renderDetail(slug); else document.getElementById("detail").hidden = true;
+    renderReminders(); renderFunnel();
+  }
+  function renderFunnel() {
+    var el = document.getElementById("funnel-line"); if (!el) return;
+    var list = loadJSON("huntrader.analytics", []), by = {};
+    list.forEach(function (x) { by[x.event] = (by[x.event] || 0) + 1; });
+    el.textContent = list.length ? "Local funnel on this browser: " + Object.keys(by).map(function (k) { return k + " " + by[k]; }).join(", ") + "." : "Local funnel on this browser: no events yet. Events stay local until an analytics provider is chosen.";
+  }
+  function scrollToFeed() {
+    var el = document.getElementById("feed-title");
+    el.scrollIntoView({ block: "start" });
+  }
+  function setHashSlug(slug) {
+    history.replaceState(null, "", location.pathname + location.search + (slug ? "#/listing/" + encodeURIComponent(slug) : ""));
+  }
+  function toggleDetails(slug) {
+    var opening = openSlug !== slug;
+    openSlug = opening ? slug : null;
+    setHashSlug(openSlug);
+    if (opening) track("details_open", { slug: slug });
+    render();
+  }
+  function openListing(slug) {
+    var item = items.filter(function (i) { return i.slug === slug; })[0];
+    if (!item) return;
+    openSlug = slug; setHashSlug(slug); track("details_open", { slug: slug, via: "link" });
+    var visible = document.getElementById("card-" + slug);
+    if (!visible) {
+      state.tab = item.tab; state.catalogue = "all"; state.section = isClosed(item, new Date()) ? "recently-closed" : "all";
+      state.group = "all"; state.tier = "all"; state.query = ""; document.getElementById("search").value = "";
+      var ordered = sortListings(filterListings(items, state, new Date()), state.sort);
+      var idx = ordered.indexOf(item);
+      state.page = idx >= 0 ? Math.floor(idx / PAGE_SIZE) + 1 : 1;
+      render();
+    } else render();
+    var card = document.getElementById("card-" + slug);
+    if (card) card.scrollIntoView({ block: "start" });
+  }
+  function openGate(slug, kind, trigger) {
+    var item = items.filter(function (i) { return i.slug === slug; })[0];
+    pendingGate = { slug: slug, kind: kind }; lastTrigger = trigger;
+    saveJSON("huntrader.pendingSave", pendingGate);
+    document.getElementById("modal-listing").textContent = (kind === "save" ? "Save: " : "Mark applied: ") + (item ? item.title : slug);
+    track("save_gate", { slug: slug, kind: kind });
+    var dlg = document.getElementById("account-modal");
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    document.getElementById("modal-name").focus();
+  }
+  function closeGate() {
+    var dlg = document.getElementById("account-modal");
+    if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
+    if (lastTrigger) lastTrigger.focus();
+  }
+  function completeGate(acct) {
+    var pending = pendingGate || loadJSON("huntrader.pendingSave", null);
+    if (pending) {
+      if (pending.kind === "save" && state.collection.indexOf(pending.slug) < 0) state.collection.push(pending.slug);
+      if (pending.kind === "applied" && state.applied.indexOf(pending.slug) < 0) state.applied.push(pending.slug);
+      state.tracker[pending.slug] = pending.kind === "applied" ? "applied" : (state.tracker[pending.slug] || "saved");
+      saveJSON("huntrader.collection", state.collection); saveJSON("huntrader.applied", state.applied); saveJSON("huntrader.tracker", state.tracker);
+      localStorage.removeItem("huntrader.pendingSave"); pendingGate = null;
+      track(pending.kind === "save" ? "save" : "applied", { slug: pending.slug });
+    }
+    renderAccount(); render();
+    var btn = pending && document.querySelector('[data-' + (pending.kind === "save" ? "save" : "applied") + '="' + pending.slug + '"]');
+    if (btn) btn.focus();
   }
   function toggleMark(list, slug) {
     var i = list.indexOf(slug);
@@ -487,36 +583,66 @@
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button, a");
     if (!t) return;
-    if (t.dataset.tab) { state.tab = t.dataset.tab; state.group = "all"; state.page = 1; render(); }
-    else if (t.dataset.catalogue) { state.catalogue = t.dataset.catalogue; state.page = 1; render(); }
-    else if (t.dataset.group) { state.group = t.dataset.group; state.page = 1; render(); }
-    else if (t.dataset.section) { state.section = t.dataset.section; state.page = 1; render(); }
-    else if (t.dataset.tier) { state.tier = t.dataset.tier; state.page = 1; render(); }
-    else if (t.dataset.clear) clearFilter(t.dataset.clear);
-    else if (t.dataset.page && !t.disabled) { state.page = parseInt(t.dataset.page, 10); render(); window.scrollTo(0, 0); }
+    if (t.dataset.details) toggleDetails(t.dataset.details);
+    else if (t.dataset.open) openListing(t.dataset.open);
+    else if (t.dataset.copy) {
+      var url = location.origin + location.pathname + location.search + "#/listing/" + encodeURIComponent(t.dataset.copy);
+      var status = t.closest(".detail-panel").querySelector(".copy-status");
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { status.textContent = "Link copied."; });
+      else status.textContent = url;
+    }
+    else if (t.dataset.tab) { state.tab = t.dataset.tab; state.group = "all"; state.section = "all"; state.page = 1; track("filter", { tab: state.tab }); render(); scrollToFeed(); }
+    else if (t.dataset.catalogue) { state.catalogue = t.dataset.catalogue; state.page = 1; render(); scrollToFeed(); }
+    else if (t.dataset.group) { state.group = t.dataset.group; state.page = 1; render(); scrollToFeed(); }
+    else if (t.dataset.section) { state.section = t.dataset.section; state.page = 1; render(); scrollToFeed(); }
+    else if (t.dataset.tier) { state.tier = t.dataset.tier; state.page = 1; render(); scrollToFeed(); }
+    else if (t.dataset.clear) { clearFilter(t.dataset.clear); scrollToFeed(); }
+    else if (t.dataset.page && !t.disabled) { state.page = parseInt(t.dataset.page, 10); render(); scrollToFeed(); document.getElementById("feed-title").focus(); }
     else if (t.dataset.save || t.dataset.applied) {
-      if (!loadJSON("huntrader.account", null)) {
-        saveJSON("huntrader.pendingSave", { slug: t.dataset.save || t.dataset.applied, kind: t.dataset.save ? "save" : "applied" });
-        document.getElementById("account-status").textContent = "One step first: create your local account profile, tick the newsletter box if you want the digest, then your save completes. No password, nothing sent anywhere.";
-        document.getElementById("account-form").scrollIntoView({ block: "center" });
-        document.getElementById("account-name").focus();
-        return;
-      }
-      if (t.dataset.save) { toggleMark(state.collection, t.dataset.save); saveJSON("huntrader.collection", state.collection); }
-      else { toggleMark(state.applied, t.dataset.applied); saveJSON("huntrader.applied", state.applied); }
+      var slug = t.dataset.save || t.dataset.applied, kind = t.dataset.save ? "save" : "applied";
+      if (!loadJSON("huntrader.account", null)) { openGate(slug, kind, t); return; }
+      if (kind === "save") { toggleMark(state.collection, slug); saveJSON("huntrader.collection", state.collection); if (state.collection.indexOf(slug) >= 0) state.tracker[slug] = state.tracker[slug] || "saved"; }
+      else { toggleMark(state.applied, slug); saveJSON("huntrader.applied", state.applied); if (state.applied.indexOf(slug) >= 0) state.tracker[slug] = "applied"; }
+      saveJSON("huntrader.tracker", state.tracker); track(kind, { slug: slug });
       render();
     }
     else if (t.dataset.official) {
       var clicks = loadJSON("huntrader.officialClicks", {});
       clicks[t.dataset.official] = (clicks[t.dataset.official] || 0) + 1;
-      saveJSON("huntrader.officialClicks", clicks);
+      saveJSON("huntrader.officialClicks", clicks); track("official_click", { slug: t.dataset.official });
     }
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.dataset && e.target.dataset.tracker) {
+      var slug = e.target.dataset.tracker, val = e.target.value;
+      if (!loadJSON("huntrader.account", null) && val) { openGate(slug, val === "applied" || val === "outcome" ? "applied" : "save", e.target); return; }
+      if (val) state.tracker[slug] = val; else delete state.tracker[slug];
+      if (val && state.collection.indexOf(slug) < 0) state.collection.push(slug);
+      if ((val === "applied" || val === "outcome") && state.applied.indexOf(slug) < 0) state.applied.push(slug);
+      saveJSON("huntrader.tracker", state.tracker); saveJSON("huntrader.collection", state.collection); saveJSON("huntrader.applied", state.applied);
+      track("tracker", { slug: slug, status: val }); render();
+    }
+  });
+  document.getElementById("modal-cancel").addEventListener("click", closeGate);
+  document.getElementById("account-modal").addEventListener("click", function (e) { if (e.target === this) closeGate(); });
+  document.getElementById("modal-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var acct = { name: document.getElementById("modal-name").value.trim(), email: document.getElementById("modal-email").value.trim(), newsletter: document.getElementById("modal-newsletter").checked, createdAt: new Date().toISOString(), provider: "local profile, auth provider not chosen" };
+    saveJSON("huntrader.account", acct);
+    if (acct.newsletter) saveJSON("huntrader.digest", { email: acct.email, consent: true, savedAt: acct.createdAt, providerConnected: false, source: "save modal" });
+    track("account_created", { newsletter: acct.newsletter });
+    var dlg = document.getElementById("account-modal"); if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
+    completeGate(acct);
   });
   var searchTimer = null;
   document.getElementById("search").value = state.query;
   document.getElementById("search").addEventListener("input", function (e) {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(function () { state.query = e.target.value.trim(); state.page = 1; render(); }, 160);
+    searchTimer = setTimeout(function () {
+      state.query = e.target.value.trim(); state.page = 1;
+      if (state.query) { state.section = "all"; state.group = "all"; track("search", { q: state.query }); }
+      render(); if (state.query) scrollToFeed();
+    }, 160);
   });
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); document.getElementById("search").focus(); }
@@ -541,7 +667,11 @@
   }
   document.getElementById("theme-select").addEventListener("change", function (e) { applyTheme(e.target.value); });
   applyTheme(loadJSON("huntrader.theme", "auto"));
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", function () {
+    var slug = detailSlug(location.hash);
+    if (slug && slug !== openSlug) openListing(slug);
+    else if (!slug && openSlug) { openSlug = null; render(); }
+  });
 
   function renderAccount() {
     var acct = loadJSON("huntrader.account", null);
@@ -552,20 +682,13 @@
     var acct = { name: document.getElementById("account-name").value.trim(), email: document.getElementById("account-email").value.trim(), newsletter: document.getElementById("account-newsletter").checked, createdAt: new Date().toISOString(), provider: "local profile, auth provider not chosen" };
     saveJSON("huntrader.account", acct);
     if (acct.newsletter) saveJSON("huntrader.digest", { email: acct.email, consent: true, savedAt: acct.createdAt, providerConnected: false, source: "sign-in" });
-    var pending = loadJSON("huntrader.pendingSave", null);
-    if (pending) {
-      if (pending.kind === "save" && state.collection.indexOf(pending.slug) < 0) state.collection.push(pending.slug);
-      if (pending.kind === "applied" && state.applied.indexOf(pending.slug) < 0) state.applied.push(pending.slug);
-      saveJSON("huntrader.collection", state.collection); saveJSON("huntrader.applied", state.applied);
-      localStorage.removeItem("huntrader.pendingSave");
-    }
-    renderAccount(); render();
+    completeGate(acct);
   });
   document.getElementById("sponsor-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var list = loadJSON("huntrader.sponsorEnquiries", []);
     list.push({ company: document.getElementById("sponsor-company").value.trim(), email: document.getElementById("sponsor-email").value.trim(), package: document.getElementById("sponsor-package").value, url: document.getElementById("sponsor-url").value.trim(), newsletter: document.getElementById("sponsor-newsletter").checked, savedAt: new Date().toISOString(), paymentTaken: false });
-    saveJSON("huntrader.sponsorEnquiries", list);
+    saveJSON("huntrader.sponsorEnquiries", list); track("sponsor_enquiry", {});
     document.getElementById("sponsor-status").textContent = "Enquiry saved in this browser only. No payment was taken. Pricing and payment provider are still to be chosen.";
     e.target.reset();
   });
@@ -576,7 +699,7 @@
     var consent = document.getElementById("digest-consent").checked;
     var status = document.getElementById("digest-status");
     if (!consent) { status.textContent = "Tick the consent box first. Nothing was saved, and consent is never assumed."; return; }
-    saveJSON("huntrader.digest", { email: email, consent: true, savedAt: new Date().toISOString(), providerConnected: false });
+    saveJSON("huntrader.digest", { email: email, consent: true, savedAt: new Date().toISOString(), providerConnected: false }); track("digest_signup", {});
     status.textContent = "Saved in this browser only. No email will be sent until a provider is connected.";
   });
   document.getElementById("suggest-form").addEventListener("submit", function (e) {
@@ -595,6 +718,37 @@
     URL.revokeObjectURL(a.href);
     document.getElementById("reminder-status").textContent = "Exported " + saved.length + " reminders.";
   });
+  var onboard = loadJSON("huntrader.onboarding", null);
+  if (onboard) document.getElementById("onboarding-status").textContent = "Your hunt: " + onboard.persona + ", " + onboard.country + ", goal tab " + onboard.goal + ", deadline window " + onboard.window + ". Change it any time.";
+  document.getElementById("onboarding-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var profile = { persona: document.getElementById("onboard-persona").value, country: document.getElementById("onboard-country").value, goal: document.getElementById("onboard-goal").value, window: document.getElementById("onboard-window").value, savedAt: new Date().toISOString() };
+    saveJSON("huntrader.onboarding", profile); track("onboarding", profile);
+    state.tab = profile.goal; state.catalogue = profile.country === "Nigeria" ? "nigeria" : profile.country === "Global" ? "global" : "all";
+    state.section = profile.window === "14" || profile.window === "45" ? "closing-soon" : "all";
+    state.group = "all"; state.page = 1; state.query = ""; document.getElementById("search").value = "";
+    document.getElementById("onboarding-status").textContent = "Your hunt is set. Listings below match it. Saved on this browser only.";
+    render(); scrollToFeed();
+  });
+  document.getElementById("reminder-ics").addEventListener("click", function () {
+    var saved = renderReminders();
+    var ics = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Hunt Rader//Reminders//EN"];
+    saved.forEach(function (i) {
+      var dt = i.deadline.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+      ics.push("BEGIN:VEVENT","UID:" + i.slug + "@huntrader","DTSTAMP:" + dt,"DTSTART:" + dt,"SUMMARY:Hunt Rader deadline: " + i.title.replace(/[,;]/g, " "),"DESCRIPTION:" + i.officialUrl,"END:VEVENT");
+    });
+    ics.push("END:VCALENDAR");
+    var blob = new Blob([ics.join("\r\n")], { type: "text/calendar" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "huntrader-reminders.ics"; a.click(); URL.revokeObjectURL(a.href);
+    document.getElementById("reminder-status").textContent = "Exported " + saved.length + " calendar reminders.";
+  });
+  document.getElementById("media-kit").addEventListener("click", function () {
+    var c = counts(items, state, new Date());
+    var text = "Hunt Rader media kit\nActive listings: " + c.active + " of " + c.total + " tracked\nS-tier: " + c.sTier + "\nClosing in 14 days: " + c.closing14 + "\nPackages: Starter Sponsored Card, Tier Boost paid placement inside a tier, Featured Window with countdown.\nEvery paid slot is labelled Sponsored or Paid placement. Frequency cap: one paid card per page.\nPrices and payment provider: to be chosen by the owner. No payment is taken on site yet. Checkout-ready intake: sponsor enquiry form.\n";
+    var blob = new Blob([text], { type: "text/plain" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "huntrader-media-kit.txt"; a.click(); URL.revokeObjectURL(a.href);
+    track("media_kit", {});
+  });
   document.getElementById("cards").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
   fetch("data/listings.json").then(function (r) {
     if (!r.ok) throw new Error("listings " + r.status);
@@ -603,7 +757,8 @@
     var rows = Array.isArray(data) ? data : data.listings;
     items = rows.map(normalize);
     latestAdded = items.reduce(function (m, i) { return i.addedAt && (!m || i.addedAt > m) ? i.addedAt : m; }, null);
-    render();
+    var slug = detailSlug(location.hash);
+    if (slug) openListing(slug); else render();
   }).catch(function (err) {
     document.getElementById("cards").innerHTML = "";
     var empty = document.getElementById("empty-state");

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://huntrader.pages.dev/sitemap.xml
