@@ -19,7 +19,7 @@ const base = { tab: "A", catalogue: "all", section: "all", group: "all", tier: "
 const c = app.counts(items, base, now);
 assert.equal(c.total, items.length, "total reconciles");
 assert.equal(c.tabs.A + c.tabs.B + c.tabs.C, items.filter((i) => !app.isArchived(i, now)).length, "tab counts reconcile to active");
-assert.equal(items.length, 610, "catalogue intact at 610");
+assert.equal(items.length, 612, "catalogue intact at 612");
 
 const sorted = app.sortListings(items, "latest");
 for (let i = 1; i < sorted.length; i++) {

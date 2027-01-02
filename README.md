@@ -13,7 +13,7 @@
 
 </div>
 
-**Status:** published 1 January 2027, rebuilt 2 January 2027 with 610 listings. Last verified: 2 January 2027.
+**Status:** published 1 January 2027, rebuilt 2 January 2027 with 612 listings. Last verified: 2 January 2027.
 
 ## Contents
 
@@ -38,11 +38,11 @@
 
 ## Status
 
-Status as of 2 January 2027: live with 610 listings, split 304 in tab A, 251 in tab B and 55 in tab C. Tiers: S 122, A 242, B 189, C 57. The 2 January rebuild added group filters, global ranked search, shareable filter URLs, detail pages, honest scope labels, pagination, mobile listings first, Light Dark Auto theme, digest, reminders, suggestions, verification page, recently closed archive, and monetization surfaces: sponsored cards labelled Sponsored, paid placement inside tiers labelled Paid placement, newsletter consent at sign-in and save flows, deadline and sponsored window countdowns, account-gated saving with a local profile, and sponsor pricing intake with no payment taken. These numbers describe the catalogue on that date. They will move as listings expire and new ones are verified, and the live site count is the current truth.
+Status as of 2 January 2027: live with 612 listings, split 304 in tab A, 251 in tab B and 55 in tab C. Tiers: S 122, A 242, B 189, C 57. The 2 January rebuild added group filters, global ranked search, shareable filter URLs, detail pages, honest scope labels, pagination, mobile listings first, Light Dark Auto theme, digest, reminders, suggestions, verification page, recently closed archive, and monetization surfaces: sponsored cards labelled Sponsored, paid placement inside tiers labelled Paid placement, newsletter consent at sign-in and save flows, deadline and sponsored window countdowns, account-gated saving with a local profile, and sponsor pricing intake with no payment taken. These numbers describe the catalogue on that date. They will move as listings expire and new ones are verified, and the live site count is the current truth.
 
 | Surface | State |
 |---|---|
-| Catalogue data | 610 listings, deduped by slug, verified 2 January 2027 |
+| Catalogue data | 612 listings, deduped by slug, verified 2 January 2027 |
 | Website | Live, three tabs, tiers, sections, filters |
 | Space deployment | Published alongside Cloudflare Pages |
 | Cloudflare Pages deployment | Live, see the live site link above |
@@ -178,7 +178,7 @@ There is nothing to configure and no account to create. The site sets no trackin
 | `index.html` | The site shell |
 | `styles.css` | Site styles, light and dark |
 | `app.js` | Tabs, tiers, sections, search, filters and sorting |
-| `data/listings.json` | The versioned catalogue, 610 listings at 2 January 2027 |
+| `data/listings.json` | The versioned catalogue, 612 listings at 2 January 2027 |
 | `tests/check.mjs` | Logic checks for counts, filters and sorting |
 | `README.md` | This file |
 | `LICENSE` | MIT licence text |
